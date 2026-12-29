@@ -18,6 +18,8 @@ import { Synth, SOUNDS } from './audio.js';
 import { Player, isBetterResult } from './player.js';
 import {
   SLOTS,
+  unpackSong,
+  packSong,
   loadBuiltinSongs,
   loadUserSongs,
   saveUserSongs,
@@ -75,6 +77,10 @@ let lastMidiInputId = null;
 let snow = null;
 let pendingImport = null; // { parsed, slotId }
 let renameSongId = null;
+let iconSongId = null; // песня, которой сейчас меняют значок
+// Значки песен: id песни → { emoji } или { image: 'data:…' }
+let songIcons = loadJson('icons', {});
+if (!songIcons || typeof songIcons !== 'object') songIcons = {};
 let toastTimer = null;
 let midiManager = null;
 let sparkles = null; // блёстки и сердечки поверх страницы
@@ -668,7 +674,7 @@ function songCard(song, slot = null) {
 
   const subtitle = song.builtin ? song.composer || 'Встроенная песня' : slot ? `Твой файл для «${slot.label}»` : 'Твоя песня';
   return el('article', { class: 'card', dataset: slot ? { slot: slot.id } : {} }, [
-    el('div', { class: 'card__icon', text: song.builtin ? '💙' : '🎀' }),
+    iconButton(song),
     el('h3', { class: 'card__title', text: song.title }),
     el('p', { class: 'card__sub', text: subtitle }),
     song.note ? el('p', { class: 'card__note', text: song.note }) : null,
@@ -696,8 +702,114 @@ function slotCard(slot) {
 
 function deleteSong(id) {
   userSongs = userSongs.filter((song) => song.id !== id);
+  delete songIcons[id];
+  saveJson('icons', songIcons);
   saveUserSongs(userSongs);
   renderLibrary();
+}
+
+// ---------------------------------------------------------------------------
+// Значки песен (эмодзи или своё фото)
+// ---------------------------------------------------------------------------
+
+const ICON_EMOJI = ['🎀', '💖', '🩷', '💜', '💙', '🖤', '✨', '⭐', '🌙', '🔥', '🌸', '🍓', '🍒', '🦋', '🐰', '🐱', '👑', '💎', '🎹', '🎧', '🎵', '👻', '🩸', '🗡️', '🧸', '🍰', '❄️', '🎄', '🇺🇦', '🇯🇵'];
+
+/** Кнопка-значок на карточке песни. */
+function iconButton(song) {
+  const icon = songIcons[song.id];
+  const button = el('button', { class: 'card__icon', type: 'button', title: 'Поменять значок', 'aria-label': 'Поменять значок', onclick: () => openIconDialog(song) });
+  if (icon && icon.image) button.append(el('img', { src: icon.image, alt: '' }));
+  else button.textContent = (icon && icon.emoji) || song.icon || (song.builtin ? '🎵' : '🎀');
+  return button;
+}
+
+function openIconDialog(song) {
+  iconSongId = song.id;
+  $('iconDialog').showModal();
+}
+
+function setSongIcon(icon) {
+  if (!iconSongId) return;
+  if (icon) songIcons[iconSongId] = icon;
+  else delete songIcons[iconSongId];
+  if (!saveJson('icons', songIcons)) showToast('Не получилось сохранить значок: в памяти браузера закончилось место.');
+  $('iconDialog').close();
+  renderLibrary();
+}
+
+/** Уменьшает фото до квадратика 160×160, чтобы оно почти не занимало места. */
+async function fileToIcon(file) {
+  const bitmap = await createImageBitmap(file);
+  const side = Math.min(bitmap.width, bitmap.height);
+  const canvas = document.createElement('canvas');
+  canvas.width = canvas.height = 160;
+  canvas
+    .getContext('2d')
+    .drawImage(bitmap, (bitmap.width - side) / 2, (bitmap.height - side) / 2, side, side, 0, 0, 160, 160);
+  return canvas.toDataURL('image/jpeg', 0.82);
+}
+
+function setupIcons() {
+  $('iconGrid').replaceChildren(
+    ...ICON_EMOJI.map((emoji) => el('button', { type: 'button', text: emoji, onclick: () => setSongIcon({ emoji }) })),
+  );
+  $('iconClose').addEventListener('click', () => $('iconDialog').close());
+  $('iconReset').addEventListener('click', () => setSongIcon(null));
+  $('iconUpload').addEventListener('click', () => {
+    $('iconFileInput').value = '';
+    $('iconFileInput').click();
+  });
+  $('iconFileInput').addEventListener('change', async (event) => {
+    const file = event.target.files[0];
+    if (!file) return;
+    try {
+      setSongIcon({ image: await fileToIcon(file) });
+    } catch (error) {
+      showToast('Не получилось прочитать картинку. Попробуй другой файл (JPG или PNG).');
+    }
+  });
+}
+
+// ---------------------------------------------------------------------------
+// Файл «мои песни»: перенос песен и значков на другой компьютер
+// ---------------------------------------------------------------------------
+
+function exportPack() {
+  if (userSongs.length === 0) {
+    showToast('Пока нечего сохранять: сначала добавь хотя бы одну свою песню.');
+    return;
+  }
+  const pack = { type: 'labubu-keys-pack', version: 1, songs: userSongs.map(packSong), icons: songIcons };
+  const link = el('a', { href: URL.createObjectURL(new Blob([JSON.stringify(pack)], { type: 'application/json' })), download: 'labubu-keys-songs.json' });
+  document.body.append(link);
+  link.click();
+  link.remove();
+  setTimeout(() => URL.revokeObjectURL(link.href), 1000);
+  showToast('Файл «labubu-keys-songs.json» сохранён в «Загрузки» ♡', 4000);
+}
+
+async function importPack(file) {
+  let added;
+  try {
+    const pack = JSON.parse(await file.text());
+    if (pack.type !== 'labubu-keys-pack' || !Array.isArray(pack.songs)) throw new Error('not a pack');
+    added = pack.songs.map(unpackSong);
+    for (const song of added) {
+      // Песня с тем же id или в том же слоте заменяется новой.
+      userSongs = userSongs.filter((item) => item.id !== song.id && !(song.slotId && item.slotId === song.slotId));
+      userSongs.push(song);
+    }
+    for (const [id, icon] of Object.entries(pack.icons || {})) {
+      const ok = icon && (typeof icon.emoji === 'string' || (typeof icon.image === 'string' && icon.image.startsWith('data:image/')));
+      if (ok) songIcons[id] = icon.image ? { image: icon.image } : { emoji: icon.emoji };
+    }
+  } catch (error) {
+    showToast('Это не файл с песнями Labubu keys. Нужен MIDI-файл (.mid) или файл «labubu-keys-songs.json».');
+    return;
+  }
+  const saved = saveUserSongs(userSongs) && saveJson('icons', songIcons);
+  renderLibrary();
+  showToast(saved ? `Готово! Песен добавлено: ${added.length} ♡` : 'Песни открыты, но не поместились в память браузера — после закрытия страницы они пропадут.', 5000);
 }
 
 function openRename(song) {
@@ -746,6 +858,10 @@ function showToast(message, ms = 7000) {
 
 async function handleFile(file, slotId = null) {
   if (!file) return;
+  if (/\.json$/i.test(file.name)) {
+    await importPack(file);
+    return;
+  }
   if (!/\.midi?$/i.test(file.name)) {
     showToast('Нужен MIDI-файл с расширением .mid или .midi.');
     return;
@@ -801,6 +917,7 @@ function openImportDialog(parsed, slotId, title) {
 
 function setupImport() {
   $('addSong').addEventListener('click', () => pickFile(null));
+  $('exportPack').addEventListener('click', exportPack);
   $('fileInput').addEventListener('change', (event) => handleFile(event.target.files[0], pickSlotId));
   $('importCancel').addEventListener('click', () => $('importDialog').close());
 
@@ -1207,6 +1324,7 @@ export async function initApp() {
   setupStageControls();
   setupImport();
   setupRename();
+  setupIcons();
   setupMidi();
 
   bestResults = loadBestResults();

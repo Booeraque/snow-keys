@@ -16,6 +16,7 @@
   <!-- ===================== Экран-подарок ===================== -->
   <section id="gift" class="gift" hidden aria-label="Поздравление">
     <canvas id="snow" class="gift__snow" aria-hidden="true"></canvas>
+    <div id="giftPhotos" class="gift__photos" hidden></div>
     <div class="gift__card">
       <div class="gift__bow" aria-hidden="true">🎀</div>
       <span class="gift__spark gift__spark--1" aria-hidden="true">✦</span>
@@ -24,7 +25,6 @@
       <span class="gift__spark gift__spark--4" aria-hidden="true">✦</span>
       <h1 id="giftTitle" class="gift__title shine-text"></h1>
       <div id="giftText" class="gift__text"></div>
-      <div id="giftPhotos" class="gift__photos" hidden></div>
       <p id="giftSignature" class="gift__signature"></p>
       <button id="giftStart" class="btn btn--primary btn--big" type="button">Начать ✦</button>
       <p class="gift__hint">или нажми любую клавишу на синтезаторе</p>
@@ -49,7 +49,7 @@
         <button id="muteBtn" class="btn btn--ghost btn--round" type="button" aria-pressed="false" aria-label="Выключить звук" title="Выключить звук">🔊</button>
         <input id="volume" type="range" min="0" max="100" step="1" aria-label="Громкость" title="Громкость">
       </div>
-      <button id="giftAgain" class="btn btn--ghost btn--small" type="button">♡ Открыть поздравление ещё раз</button>
+      <button id="giftAgain" class="secret" type="button" aria-label="Открыть поздравление ещё раз">♡</button>
     </header>
 
     <!-- Бегущая лента -->
@@ -77,10 +77,17 @@
         <div class="library__head">
           <h2 class="shine-text">Что сыграем сегодня?</h2>
           <button id="addSong" class="btn btn--primary" type="button">＋ Добавить песню</button>
-          <input id="fileInput" type="file" accept=".mid,.midi,audio/midi,audio/x-midi" hidden>
+          <input id="fileInput" type="file" accept=".mid,.midi,.json,audio/midi,audio/x-midi,application/json" hidden>
+          <input id="iconFileInput" type="file" accept="image/*" hidden>
         </div>
         <div id="songGrid" class="song-grid"></div>
-        <p class="library__hint">Свой MIDI-файл (.mid) можно просто перетащить в это окно.</p>
+        <p class="library__hint">
+          Свой MIDI-файл (.mid) можно просто перетащить в это окно. Нажми на значок песни, чтобы поменять его на эмодзи или своё фото.
+        </p>
+        <p class="library__hint">
+          <button id="exportPack" class="btn btn--ghost btn--small" type="button">💾 Сохранить мои песни в файл</button>
+          — этот файл можно открыть на другом компьютере кнопкой «Добавить песню», и все песни с картинками появятся там.
+        </p>
       </section>
 
       <!-- Сцена с падающими нотами -->
@@ -201,6 +208,17 @@
         <button class="btn btn--primary" type="submit">Сохранить песню</button>
       </div>
     </form>
+  </dialog>
+
+  <dialog id="iconDialog" class="dialog">
+    <h2 class="shine-text">Значок песни</h2>
+    <p class="dialog__label">Выбери эмодзи или загрузи своё фото.</p>
+    <div id="iconGrid" class="icon-grid"></div>
+    <div class="dialog__actions">
+      <button id="iconReset" class="btn btn--ghost" type="button">Как было</button>
+      <button id="iconUpload" class="btn btn--primary" type="button">🖼 Загрузить фото</button>
+      <button id="iconClose" class="btn btn--ghost" type="button">Закрыть</button>
+    </div>
   </dialog>
 
   <dialog id="renameDialog" class="dialog">
