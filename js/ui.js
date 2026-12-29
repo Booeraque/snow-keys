@@ -2,7 +2,7 @@
 // падающие ноты, экранная клавиатура, панель проверки и настройки.
 // Логика MIDI живёт в midi.js, звук — в audio.js, правила тренажёра — в player.js.
 
-import { GREETING_TITLE, GREETING_TEXT, GREETING_SIGNATURE, NAME } from './greeting.js';
+import { GREETING_TITLE, GREETING_TEXT, GREETING_SIGNATURE, GREETING_PHOTOS, NAME } from './greeting.js';
 import {
   MidiManager,
   NoteTracker,
@@ -124,6 +124,20 @@ function setupGift() {
       el('p', { text: paragraph.replace(/\s*\n\s*/g, ' ').replace(/\s+♡/g, '\u00a0♡') }),
     ),
   );
+  // Фотографии-полароиды под текстом
+  $('giftPhotos').replaceChildren(
+    ...GREETING_PHOTOS.map((src) => {
+      const frame = document.createElement('figure');
+      frame.className = 'polaroid';
+      const img = document.createElement('img');
+      img.src = src;
+      img.alt = '';
+      img.loading = 'eager';
+      frame.append(img);
+      return frame;
+    }),
+  );
+  $('giftPhotos').hidden = GREETING_PHOTOS.length === 0;
   $('giftSignature').textContent = GREETING_SIGNATURE;
   $('giftSignature').hidden = !GREETING_SIGNATURE;
 

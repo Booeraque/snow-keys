@@ -17,4 +17,8 @@ export const GREETING_TEXT = `
 `;
 
 // Подпись под поздравлением (можно оставить пустой).
-export const GREETING_SIGNATURE = 'С любовью';
+export const GREETING_SIGNATURE = 'С любовью от твоего вайбкодера куна';
+
+// Фотографии под поздравлением (файлы лежат в папке photos/).
+// Чтобы добавить ещё — положи файл в photos/ и допиши его сюда.
+export const GREETING_PHOTOS = ['photos/1.jpg'];
