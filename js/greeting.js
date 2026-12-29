@@ -21,4 +21,4 @@ export const GREETING_SIGNATURE = 'С любовью от твоего вайб�
 
 // Фотографии под поздравлением (файлы лежат в папке photos/).
 // Чтобы добавить ещё — положи файл в photos/ и допиши его сюда.
-export const GREETING_PHOTOS = ['photos/1.jpg', 'photos/2.jpg'];
+export const GREETING_PHOTOS = ['photos/1.jpg', 'photos/2.jpg', 'photos/3.jpg'];
