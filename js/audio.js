@@ -8,8 +8,73 @@ export function midiToFrequency(midi) {
   return 440 * 2 ** ((midi - 69) / 12);
 }
 
+/**
+ * Звучания. У каждого — набор осцилляторов и огибающая:
+ * attack — время нарастания (с), decay — скорость затухания (с),
+ * sustain — какая доля громкости остаётся, пока клавиша нажата,
+ * release — скорость затухания после отпускания (с),
+ * bright / dark — насколько открыт фильтр в момент удара и после.
+ */
+export const SOUNDS = [
+  {
+    id: 'piano', name: '🎹 Пианино', attack: 0.006, decay: 2.0, sustain: 0.04, release: 0.09, bright: 1, dark: 1, gain: 1,
+    oscs: [
+      { type: 'triangle', ratio: 1, detune: 0, gain: 0.6 },
+      { type: 'triangle', ratio: 1, detune: 7, gain: 0.3 },
+      { type: 'sine', ratio: 2, detune: -3, gain: 0.18 },
+    ],
+  },
+  {
+    id: 'epiano', name: '✨ Электропиано', attack: 0.004, decay: 1.4, sustain: 0.12, release: 0.16, bright: 0.7, dark: 0.8, gain: 1.15,
+    oscs: [
+      { type: 'sine', ratio: 1, detune: 0, gain: 0.7 },
+      { type: 'sine', ratio: 1, detune: 5, gain: 0.25 },
+      { type: 'sine', ratio: 4, detune: 0, gain: 0.1 },
+    ],
+  },
+  {
+    id: 'musicbox', name: '🎀 Музыкальная шкатулка', attack: 0.002, decay: 0.5, sustain: 0, release: 0.3, bright: 1.6, dark: 2.5, gain: 1.1,
+    oscs: [
+      { type: 'sine', ratio: 2, detune: 0, gain: 0.6 },
+      { type: 'sine', ratio: 6, detune: 4, gain: 0.14 },
+      { type: 'triangle', ratio: 4, detune: -4, gain: 0.12 },
+    ],
+  },
+  {
+    id: 'organ', name: '⛪ Орган', attack: 0.02, decay: 0.3, sustain: 0.85, release: 0.06, bright: 0.8, dark: 1.6, gain: 0.7,
+    oscs: [
+      { type: 'sine', ratio: 1, detune: 0, gain: 0.5 },
+      { type: 'sine', ratio: 2, detune: 0, gain: 0.3 },
+      { type: 'sine', ratio: 3, detune: 0, gain: 0.18 },
+      { type: 'sine', ratio: 4, detune: 0, gain: 0.1 },
+    ],
+  },
+  {
+    id: 'pad', name: '☁️ Мягкий пад', attack: 0.35, decay: 0.8, sustain: 0.8, release: 0.45, bright: 0.35, dark: 0.7, gain: 0.6,
+    oscs: [
+      { type: 'sawtooth', ratio: 1, detune: -9, gain: 0.35 },
+      { type: 'sawtooth', ratio: 1, detune: 9, gain: 0.35 },
+      { type: 'triangle', ratio: 0.5, detune: 0, gain: 0.3 },
+    ],
+  },
+  {
+    id: 'lead', name: '⚡ Синт-лид', attack: 0.008, decay: 0.4, sustain: 0.6, release: 0.12, bright: 1.2, dark: 1.8, gain: 0.9,
+    oscs: [
+      { type: 'sawtooth', ratio: 1, detune: -6, gain: 0.4 },
+      { type: 'sawtooth', ratio: 1, detune: 6, gain: 0.4 },
+      { type: 'square', ratio: 2, detune: 0, gain: 0.08 },
+    ],
+  },
+  {
+    id: 'chip', name: '👾 8-бит', attack: 0.002, decay: 0.25, sustain: 0.55, release: 0.04, bright: 2, dark: 4, gain: 0.55,
+    oscs: [{ type: 'square', ratio: 1, detune: 0, gain: 0.7 }],
+  },
+];
+
 export class Synth {
   constructor() {
+    /** Текущее звучание (одно из SOUNDS). */
+    this.sound = SOUNDS[0];
     this.ctx = null;
     this.master = null;
     this.volume = 0.8;
@@ -70,6 +135,11 @@ export class Synth {
     this.applyVolume();
   }
 
+  /** Меняет звучание по его id (неизвестный id — пианино). */
+  setSound(id) {
+    this.sound = SOUNDS.find((sound) => sound.id === id) || SOUNDS[0];
+  }
+
   applyVolume() {
     if (!this.master) return;
     const target = this.muted ? 0 : this.volume ** 2; // квадрат — приятнее на слух
@@ -82,30 +152,28 @@ export class Synth {
     const now = ctx.currentTime;
     const freq = midiToFrequency(midi);
     const level = (Math.min(127, Math.max(1, velocity)) / 127) ** 1.4;
-    const peak = 0.05 + 0.3 * level;
+    const sound = this.sound;
+    const peak = (0.05 + 0.3 * level) * sound.gain;
 
     // Фильтр: в момент удара звук ярче, потом быстро «темнеет», как у пианино.
     const filter = ctx.createBiquadFilter();
     filter.type = 'lowpass';
     filter.Q.value = 0.6;
-    filter.frequency.setValueAtTime(Math.min(freq * 3 + 600 + 5000 * level, 12000), now);
-    filter.frequency.setTargetAtTime(Math.min(freq * 2 + 300, 6000), now, 0.35);
+    filter.frequency.setValueAtTime(Math.min((freq * 3 + 600 + 5000 * level) * sound.bright, 14000), now);
+    filter.frequency.setTargetAtTime(Math.min((freq * 2 + 300) * sound.dark, 12000), now, 0.35);
 
-    // Огибающая громкости: мгновенная атака и долгое затухание, пока клавиша нажата.
+    // Огибающая громкости: атака, затем затухание до уровня sustain, пока клавиша нажата.
     const amp = ctx.createGain();
-    const decay = Math.min(2.4, Math.max(0.5, 2.4 - (midi - 36) * 0.03)); // высокие гаснут быстрее
+    // Высокие ноты гаснут быстрее (как у настоящих струн).
+    const decay = sound.decay * Math.min(1.2, Math.max(0.25, 1.2 - (midi - 36) * 0.015));
     amp.gain.setValueAtTime(0, now);
-    amp.gain.linearRampToValueAtTime(peak, now + 0.006);
-    amp.gain.setTargetAtTime(peak * 0.04, now + 0.006, decay);
+    amp.gain.linearRampToValueAtTime(peak, now + sound.attack);
+    amp.gain.setTargetAtTime(peak * sound.sustain, now + sound.attack, decay);
 
     filter.connect(amp).connect(this.master);
 
-    // Три осциллятора: основной тон, чуть расстроенный «хор» и тихая октава сверху.
-    const oscillators = [
-      { type: 'triangle', ratio: 1, detune: 0, gain: 0.6 },
-      { type: 'triangle', ratio: 1, detune: 7, gain: 0.3 },
-      { type: 'sine', ratio: 2, detune: -3, gain: 0.18 },
-    ].map((spec) => {
+    // Осцилляторы выбранного звучания.
+    const oscillators = sound.oscs.map((spec) => {
       const osc = ctx.createOscillator();
       const gain = ctx.createGain();
       osc.type = spec.type;
@@ -117,7 +185,7 @@ export class Synth {
       return osc;
     });
 
-    const voice = { amp, oscillators, released: false };
+    const voice = { amp, oscillators, released: false, release: sound.release };
     this.voices.add(voice);
     this.active.push(voice);
     // Если голосов слишком много — мягко гасим самые старые.
@@ -126,7 +194,7 @@ export class Synth {
   }
 
   /** Плавно гасит голос (без щелчка) и останавливает осцилляторы. */
-  releaseVoice(voice, when = this.ctx.currentTime, timeConstant = 0.09) {
+  releaseVoice(voice, when = this.ctx.currentTime, timeConstant = voice?.release ?? 0.09) {
     if (!voice || voice.released) return;
     voice.released = true;
     const position = this.active.indexOf(voice);

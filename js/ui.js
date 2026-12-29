@@ -14,7 +14,7 @@ import {
   noteShortRu,
   isBlackKey,
 } from './midi.js';
-import { Synth } from './audio.js';
+import { Synth, SOUNDS } from './audio.js';
 import { Player, isBetterResult } from './player.js';
 import {
   SLOTS,
@@ -39,6 +39,7 @@ const $ = (id) => document.getElementById(id);
 
 const DEFAULT_SETTINGS = {
   volume: 80,
+  sound: 'piano', // звучание синтезатора
   muted: false,
   ignorePads: true, // игнорировать 10-й канал (пэды V49)
   anyOctave: true, // засчитывать ноту в любой октаве
@@ -184,6 +185,19 @@ function setupAudio() {
   synth.setMuted(settings.muted);
   synth.onStateChange = updateAudioNotice;
 
+  // Выбор звучания: после смены сразу играем короткий аккорд, чтобы услышать разницу.
+  synth.setSound(settings.sound);
+  $('soundSelect').replaceChildren(...SOUNDS.map((sound) => el('option', { value: sound.id, text: sound.name })));
+  $('soundSelect').value = synth.sound.id;
+  $('soundSelect').addEventListener('change', (event) => {
+    settings.sound = event.target.value;
+    synth.setSound(settings.sound);
+    saveSettings();
+    synth.unlock();
+    [60, 64, 67, 72].forEach((midi, i) => setTimeout(() => synth.playNote(midi, 90, 0.45), i * 130));
+    event.target.blur(); // чтобы клавиши ноутбука снова играли ноты, а не листали список
+  });
+
   $('volume').value = settings.volume;
   $('volume').addEventListener('input', (event) => {
     settings.volume = Number(event.target.value);
@@ -193,7 +207,11 @@ function setupAudio() {
 
   const renderMute = () => {
     $('muteBtn').setAttribute('aria-pressed', String(settings.muted));
-    $('muteBtn').textContent = settings.muted ? '🔇 Звук выключен' : 'Без звука';
+    $('muteBtn').textContent = settings.muted ? '🔇' : '🔊';
+    const label = settings.muted ? 'Включить звук' : 'Выключить звук';
+    $('muteBtn').title = label;
+    $('muteBtn').setAttribute('aria-label', label);
+    $('volume').disabled = settings.muted;
   };
   renderMute();
   $('muteBtn').addEventListener('click', () => {
@@ -226,6 +244,8 @@ function setupMidi() {
     onChange: renderMidiState,
   });
   $('midiInput').addEventListener('change', (event) => midiManager.select(event.target.value));
+  // Если доступ не дали (или окошко закрыли) — по нажатию спрашиваем ещё раз.
+  $('noticeDenied').addEventListener('click', () => midiManager.start());
   // Не ждём ответа: окно с разрешением может висеть сколько угодно,
   // а сайт при этом должен работать (хотя бы с клавиш ноутбука).
   midiManager.start();

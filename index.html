@@ -44,11 +44,11 @@
 
       <div class="topbar__spacer"></div>
 
-      <label class="volume" title="Громкость">
-        <span aria-hidden="true">🔊</span>
-        <input id="volume" type="range" min="0" max="100" step="1" aria-label="Громкость">
-      </label>
-      <button id="muteBtn" class="btn btn--ghost" type="button" aria-pressed="false">Без звука</button>
+      <select id="soundSelect" class="select" aria-label="Звучание" title="Звучание"></select>
+      <div class="volume">
+        <button id="muteBtn" class="btn btn--ghost btn--round" type="button" aria-pressed="false" aria-label="Выключить звук" title="Выключить звук">🔊</button>
+        <input id="volume" type="range" min="0" max="100" step="1" aria-label="Громкость" title="Громкость">
+      </div>
       <button id="giftAgain" class="btn btn--ghost btn--small" type="button">♡ Открыть поздравление ещё раз</button>
     </header>
 
@@ -61,10 +61,10 @@
         <strong>Открой сайт в Chrome или Edge.</strong>
         Этот браузер не умеет работать с MIDI-клавиатурой. Пока можно играть клавишами ноутбука.
       </div>
-      <div id="noticeDenied" class="notice notice--warn" hidden>
-        <strong>Нет доступа к MIDI.</strong>
-        Нажми на значок слева от адреса сайта, разреши «MIDI-устройства» и обнови страницу.
-      </div>
+      <button id="noticeDenied" class="notice notice--warn notice--tap" type="button" hidden>
+        <strong>🎹 Нажми сюда и разреши доступ к MIDI.</strong>
+        Chrome спросит разрешение — выбери «Разрешить». Если окошко не появилось: значок слева от адреса сайта → «MIDI-устройства» → «Разрешить», потом обнови страницу.
+      </button>
       <button id="noticeAudio" class="notice notice--tap" type="button" hidden>
         🔇 Звук пока выключен браузером. <strong>Нажми сюда</strong> или любую клавишу на ноутбуке, чтобы включить.
       </button>

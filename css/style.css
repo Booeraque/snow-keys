@@ -366,7 +366,8 @@ input[type="checkbox"]:checked::after { content: "✓"; color: #fff; font: 900 1
 .status--off { color: var(--muted); }
 @keyframes beat { 50% { transform: rotate(45deg) scale(1.5); } }
 
-.volume { display: inline-flex; align-items: center; gap: 6px; }
+.volume { display: inline-flex; align-items: center; gap: 10px; }
+.volume input:disabled { opacity: 0.4; cursor: default; }
 .volume input { width: 110px; }
 
 .ticker {
