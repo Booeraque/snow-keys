@@ -1005,7 +1005,8 @@ function drawRoll() {
       const box = keyLayout.get(note.midi);
       if (!box) continue;
       const bottom = H - (note.start - time) * pixelsPerBeat;
-      const height = Math.max(8, note.duration * pixelsPerBeat - 3);
+      // Очень короткие ноты рисуем не тоньше 14 пикселей, иначе их не разглядеть.
+      const height = Math.max(14, note.duration * pixelsPerBeat - 3);
       const top = bottom - height;
       if (top > H) continue; // уже улетела вниз
 
