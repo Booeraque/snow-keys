@@ -796,8 +796,23 @@ async function importPack(file) {
   let added;
   try {
     const pack = JSON.parse(await file.text());
-    if (pack.type !== 'labubu-keys-pack' || !Array.isArray(pack.songs)) throw new Error('not a pack');
-    added = pack.songs.map(unpackSong);
+    if (pack.type === 'labubu-keys-pack' && Array.isArray(pack.songs)) {
+      added = pack.songs.map(unpackSong);
+    } else if (typeof pack.title === 'string' && Array.isArray(pack.notes) && pack.notes.length > 0) {
+      // Одна песня в том же формате, что и файлы в папке songs/.
+      const notes = pack.notes.map((note) => ({
+        midi: Number(note.midi),
+        start: Number(note.start),
+        duration: Number(note.duration),
+        hand: note.hand === 'left' ? 'left' : 'right',
+      }));
+      if (notes.some((note) => !Number.isFinite(note.midi) || !Number.isFinite(note.start) || !(note.duration > 0))) throw new Error('bad notes');
+      const id = `file-${String(pack.id || pack.title)}`;
+      added = [{ id, title: pack.title, tempo: Number(pack.tempo) || 100, slotId: null, builtin: false, notes }];
+      if (typeof pack.icon === 'string' && !songIcons[id]) songIcons[id] = { emoji: pack.icon };
+    } else {
+      throw new Error('not a pack');
+    }
     for (const song of added) {
       // Песня с тем же id или в том же слоте заменяется новой.
       userSongs = userSongs.filter((item) => item.id !== song.id && !(song.slotId && item.slotId === song.slotId));
@@ -808,7 +823,7 @@ async function importPack(file) {
       if (ok) songIcons[id] = icon.image ? { image: icon.image } : { emoji: icon.emoji };
     }
   } catch (error) {
-    showToast('Это не файл с песнями Labubu keys. Нужен MIDI-файл (.mid) или файл «labubu-keys-songs.json».');
+    showToast('Не получилось прочитать этот файл. Подойдёт MIDI-файл (.mid), файл «labubu-keys-songs.json» или файл одной песни (.json).');
     return;
   }
   const saved = saveUserSongs(userSongs) && saveJson('icons', songIcons);
