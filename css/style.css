@@ -205,6 +205,7 @@ kbd {
   background-size: 0.75em;
 }
 .input { width: 100%; }
+.select--small { font-size: 0.85rem; padding: 0.3em 2em 0.3em 0.7em; border-radius: 10px; max-width: 11.5em; box-shadow: 0 3px 0 var(--lilac-deep); }
 
 /* Ползунок: толстая дорожка и квадратный бегунок-наклейка */
 input[type="range"] { appearance: none; height: 26px; background: transparent; cursor: pointer; }
@@ -315,13 +316,22 @@ input[type="checkbox"]:checked::after { content: "✓"; color: #fff; font: 900 1
 .gift__text p { text-wrap: pretty; }
 .gift__text p:first-child { font-size: 1.25em; font-weight: 800; color: var(--pink); }
 .gift__text p + p { margin-top: 0.5em; }
-/* Фотографии-полароиды лежат на фоне вокруг открытки */
-.gift__photos { position: fixed; inset: 0; pointer-events: none; }
+/* Фотографии-полароиды: по две слева и справа от открытки, слегка внахлёст.
+   Размер считается от свободного места сбоку и от высоты окна,
+   поэтому на маленьком ноутбуке и на большом мониторе они смотрятся одинаково. */
+.gift__photos {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  --w: min(calc((100vw - 640px) / 2 - 70px), 37vh);
+  --h: calc(var(--w) * 4 / 3 + 52px);
+  --edge: calc(50% + 320px + 26px); /* расстояние от центра экрана до ближнего края фото */
+}
 .polaroid {
   position: absolute;
   margin: 0;
-  width: min(21vw, 31vh);
-  padding: 10px 10px 34px;
+  width: var(--w);
+  padding: 10px 10px 36px;
   border: 3px solid var(--ink);
   border-radius: 10px;
   background: var(--cream);
@@ -329,10 +339,10 @@ input[type="checkbox"]:checked::after { content: "✓"; color: #fff; font: 900 1
   animation: pop-in 0.8s cubic-bezier(0.2, 1.3, 0.3, 1) both;
 }
 .polaroid img { display: block; width: 100%; aspect-ratio: 3 / 4; object-fit: cover; border: 2px solid var(--ink); border-radius: 5px; }
-.polaroid:nth-child(1) { left: 4vw; top: 7vh; rotate: -7deg; }
-.polaroid:nth-child(2) { right: 4vw; top: 9vh; rotate: 6deg; box-shadow: 8px 8px 0 var(--hot); animation-delay: 0.1s; }
-.polaroid:nth-child(3) { left: 7vw; bottom: 5vh; rotate: 5deg; box-shadow: 8px 8px 0 var(--peach); animation-delay: 0.2s; }
-.polaroid:nth-child(4) { right: 7vw; bottom: 4vh; rotate: -5deg; box-shadow: 8px 8px 0 var(--lilac); animation-delay: 0.3s; }
+.polaroid:nth-child(1) { right: var(--edge); top: max(2.5vh, calc(50% - var(--h) * 0.97)); rotate: -6deg; }
+.polaroid:nth-child(2) { left: var(--edge); top: max(2.5vh, calc(50% - var(--h) * 0.97)); rotate: 5deg; box-shadow: 8px 8px 0 var(--hot); animation-delay: 0.1s; }
+.polaroid:nth-child(3) { right: calc(var(--edge) + 2.5vw); bottom: max(2.5vh, calc(50% - var(--h) * 0.97)); rotate: 4deg; box-shadow: 8px 8px 0 var(--peach); animation-delay: 0.2s; }
+.polaroid:nth-child(4) { left: calc(var(--edge) + 2.5vw); bottom: max(2.5vh, calc(50% - var(--h) * 0.97)); rotate: -4deg; box-shadow: 8px 8px 0 var(--lilac); animation-delay: 0.3s; }
 .polaroid:nth-child(n + 5) { display: none; }
 .gift__signature { font-weight: 800; font-size: 1.15rem; color: var(--pink); margin-bottom: 22px; transform: rotate(-2deg); }
 .gift__hint { margin-top: 18px; font-size: 0.9rem; color: var(--muted); }
@@ -452,14 +462,16 @@ input[type="checkbox"]:checked::after { content: "✓"; color: #fff; font: 900 1
 .card__icon {
   display: grid;
   place-items: center;
-  width: 54px;
-  height: 54px;
+  width: 62px;
+  height: 62px;
   margin-bottom: 4px;
   border: 2.5px solid var(--ink);
-  border-radius: 16px;
-  font-size: 1.6rem;
-  background: var(--cream);
-  box-shadow: 0 4px 0 var(--pop);
+  border-radius: 20px;
+  font-size: 1.9rem;
+  line-height: 1;
+  background: linear-gradient(140deg, #fff4fa, #ffd9ee 55%, #e6d6ff);
+  box-shadow: 0 4px 0 var(--pop), inset 0 -5px 0 rgba(195, 165, 255, 0.35);
+  text-shadow: 0 2px 0 rgba(28, 10, 38, 0.18);
   transform: rotate(-6deg);
   transition: transform 0.35s cubic-bezier(0.3, 1.8, 0.5, 1);
 }
@@ -723,13 +735,20 @@ button.card__icon { padding: 0; cursor: pointer; font-family: inherit; overflow:
 
 /* ---------- Мелкие экраны и спокойный режим ---------- */
 
-/* Когда по бокам от открытки мало места — фото выглядывают из-за её углов */
-@media (max-width: 1100px) {
-  .polaroid { width: min(30vw, 24vh); padding: 6px 6px 20px; opacity: 0.85; }
-  .polaroid:nth-child(1) { left: -3vw; top: 1vh; }
-  .polaroid:nth-child(2) { right: -3vw; top: 2vh; }
-  .polaroid:nth-child(3) { left: -2vw; bottom: 1vh; }
-  .polaroid:nth-child(4) { right: -2vw; bottom: 1vh; }
+/* Большой монитор: открытка тоже становится крупнее */
+@media (min-width: 1800px) and (min-height: 940px) {
+  .gift__card { zoom: 1.28; }
+  .gift__photos { --w: min(calc((100vw - 820px) / 2 - 80px), 37vh); --edge: calc(50% + 410px + 34px); }
+}
+
+/* Узкое окно (телефон): сбоку места нет, фото выглядывают из-за углов открытки */
+@media (max-width: 980px) {
+  .gift__photos { --w: min(30vw, 24vh); }
+  .polaroid { padding: 6px 6px 20px; opacity: 0.85; }
+  .polaroid:nth-child(1) { right: auto; left: -3vw; top: 1vh; }
+  .polaroid:nth-child(2) { left: auto; right: -3vw; top: 2vh; }
+  .polaroid:nth-child(3) { right: auto; left: -2vw; bottom: 1vh; }
+  .polaroid:nth-child(4) { left: auto; right: -2vw; bottom: 1vh; }
 }
 
 @media (max-width: 760px) {

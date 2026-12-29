@@ -195,7 +195,11 @@ function setupAudio() {
   synth.setSound(settings.sound);
   $('soundSelect').replaceChildren(...SOUNDS.map((sound) => el('option', { value: sound.id, text: sound.name })));
   $('soundSelect').value = synth.sound.id;
+  // Пока список открыт, браузер не сообщает об отпускании клавиш —
+  // поэтому отпускаем все ноты сами, иначе они «залипнут».
+  for (const type of ['pointerdown', 'focus']) $('soundSelect').addEventListener(type, releaseEverything);
   $('soundSelect').addEventListener('change', (event) => {
+    releaseEverything();
     settings.sound = event.target.value;
     synth.setSound(settings.sound);
     saveSettings();
@@ -712,7 +716,7 @@ function deleteSong(id) {
 // Значки песен (эмодзи или своё фото)
 // ---------------------------------------------------------------------------
 
-const ICON_EMOJI = ['🎀', '💖', '🩷', '💜', '💙', '🖤', '✨', '⭐', '🌙', '🔥', '🌸', '🍓', '🍒', '🦋', '🐰', '🐱', '👑', '💎', '🎹', '🎧', '🎵', '👻', '🩸', '🗡️', '🧸', '🍰', '❄️', '🎄', '🇺🇦', '🇯🇵'];
+const ICON_EMOJI = ['🎀', '🩷', '💖', '💗', '💜', '🤍', '✨', '⭐', '🌙', '🌸', '🌷', '🍓', '🍒', '🍑', '🧁', '🍰', '🍬', '🍭', '🦋', '🐰', '🐱', '🐻', '🧸', '🐥', '🦢', '👑', '💎', '🫧', '☁️', '🌈', '❄️', '🎄', '🎹', '🎧', '👻', '🩸', '🖤', '🇺🇦'];
 
 /** Кнопка-значок на карточке песни. */
 function iconButton(song) {

@@ -25,7 +25,7 @@ export const SOUNDS = [
     ],
   },
   {
-    id: 'epiano', name: '✨ Электропиано', attack: 0.004, decay: 1.4, sustain: 0.12, release: 0.16, bright: 0.7, dark: 0.8, gain: 1.15,
+    id: 'epiano', name: '🧁 Электропиано', attack: 0.004, decay: 1.4, sustain: 0.12, release: 0.16, bright: 0.7, dark: 0.8, gain: 1.15,
     oscs: [
       { type: 'sine', ratio: 1, detune: 0, gain: 0.7 },
       { type: 'sine', ratio: 1, detune: 5, gain: 0.25 },
@@ -33,7 +33,7 @@ export const SOUNDS = [
     ],
   },
   {
-    id: 'musicbox', name: '🎀 Музыкальная шкатулка', attack: 0.002, decay: 0.5, sustain: 0, release: 0.3, bright: 1.6, dark: 2.5, gain: 1.1,
+    id: 'musicbox', name: '🎀 Шкатулка', attack: 0.002, decay: 0.5, sustain: 0, release: 0.3, bright: 1.6, dark: 2.5, gain: 1.1,
     oscs: [
       { type: 'sine', ratio: 2, detune: 0, gain: 0.6 },
       { type: 'sine', ratio: 6, detune: 4, gain: 0.14 },
@@ -41,7 +41,7 @@ export const SOUNDS = [
     ],
   },
   {
-    id: 'organ', name: '⛪ Орган', attack: 0.02, decay: 0.3, sustain: 0.85, release: 0.06, bright: 0.8, dark: 1.6, gain: 0.7,
+    id: 'organ', name: '🌷 Орган', attack: 0.02, decay: 0.3, sustain: 0.85, release: 0.06, bright: 0.8, dark: 1.6, gain: 0.7,
     oscs: [
       { type: 'sine', ratio: 1, detune: 0, gain: 0.5 },
       { type: 'sine', ratio: 2, detune: 0, gain: 0.3 },
@@ -50,7 +50,7 @@ export const SOUNDS = [
     ],
   },
   {
-    id: 'pad', name: '☁️ Мягкий пад', attack: 0.35, decay: 0.8, sustain: 0.8, release: 0.45, bright: 0.35, dark: 0.7, gain: 0.6,
+    id: 'pad', name: '☁️ Пад', attack: 0.35, decay: 0.8, sustain: 0.8, release: 0.45, bright: 0.35, dark: 0.7, gain: 0.6,
     oscs: [
       { type: 'sawtooth', ratio: 1, detune: -9, gain: 0.35 },
       { type: 'sawtooth', ratio: 1, detune: 9, gain: 0.35 },
@@ -58,7 +58,7 @@ export const SOUNDS = [
     ],
   },
   {
-    id: 'lead', name: '⚡ Синт-лид', attack: 0.008, decay: 0.4, sustain: 0.6, release: 0.12, bright: 1.2, dark: 1.8, gain: 0.9,
+    id: 'lead', name: '🦋 Синт-лид', attack: 0.008, decay: 0.4, sustain: 0.6, release: 0.12, bright: 1.2, dark: 1.8, gain: 0.9,
     oscs: [
       { type: 'sawtooth', ratio: 1, detune: -6, gain: 0.4 },
       { type: 'sawtooth', ratio: 1, detune: 6, gain: 0.4 },
