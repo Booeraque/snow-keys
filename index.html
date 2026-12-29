@@ -1,0 +1,238 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>С Новым годом! ♡ Снежные клавиши</title>
+  <meta name="description" content="Новогодний подарок и тренажёр игры на синтезаторе">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ctext y='.9em' font-size='90'%3E%E2%9D%84%EF%B8%8F%3C/text%3E%3C/svg%3E">
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+
+  <!-- Фон: цветные «облака» и мерцающие звёздочки -->
+  <div class="aurora" aria-hidden="true"><i></i><i></i><i></i></div>
+
+  <!-- ===================== Экран-подарок ===================== -->
+  <section id="gift" class="gift" hidden aria-label="Поздравление">
+    <canvas id="snow" class="gift__snow" aria-hidden="true"></canvas>
+    <div class="gift__card">
+      <div class="gift__bow" aria-hidden="true">🎀</div>
+      <span class="gift__spark gift__spark--1" aria-hidden="true">✦</span>
+      <span class="gift__spark gift__spark--2" aria-hidden="true">✦</span>
+      <span class="gift__spark gift__spark--3" aria-hidden="true">✦</span>
+      <span class="gift__spark gift__spark--4" aria-hidden="true">✦</span>
+      <h1 id="giftTitle" class="gift__title shine-text"></h1>
+      <div id="giftText" class="gift__text"></div>
+      <p id="giftSignature" class="gift__signature"></p>
+      <button id="giftStart" class="btn btn--primary btn--big" type="button">Начать ✦</button>
+      <p class="gift__hint">или нажми любую клавишу на синтезаторе</p>
+    </div>
+  </section>
+
+  <!-- ===================== Тренажёр ===================== -->
+  <div id="app" class="app">
+    <header class="topbar glass">
+      <div class="brand shine-text">Снежные клавиши</div>
+
+      <div id="midiStatus" class="status status--off" role="status">
+        <span class="status__dot" aria-hidden="true"></span>
+        <span id="midiStatusText">Ищу клавиатуру…</span>
+      </div>
+      <select id="midiInput" class="select" aria-label="MIDI-устройство" hidden></select>
+
+      <div class="topbar__spacer"></div>
+
+      <label class="volume" title="Громкость">
+        <span aria-hidden="true">🔊</span>
+        <input id="volume" type="range" min="0" max="100" step="1" aria-label="Громкость">
+      </label>
+      <button id="muteBtn" class="btn btn--ghost" type="button" aria-pressed="false">Без звука</button>
+      <button id="giftAgain" class="btn btn--ghost btn--small" type="button">♡ Открыть поздравление ещё раз</button>
+    </header>
+
+    <!-- Важные сообщения: неподходящий браузер, заблокированный звук -->
+    <div id="notices" class="notices">
+      <div id="noticeUnsupported" class="notice notice--warn" hidden>
+        <strong>Открой сайт в Chrome или Edge.</strong>
+        Этот браузер не умеет работать с MIDI-клавиатурой. Пока можно играть клавишами ноутбука.
+      </div>
+      <div id="noticeDenied" class="notice notice--warn" hidden>
+        <strong>Нет доступа к MIDI.</strong>
+        Нажми на значок слева от адреса сайта, разреши «MIDI-устройства» и обнови страницу.
+      </div>
+      <button id="noticeAudio" class="notice notice--tap" type="button" hidden>
+        🔇 Звук пока выключен браузером. <strong>Нажми сюда</strong> или любую клавишу на ноутбуке, чтобы включить.
+      </button>
+    </div>
+
+    <main class="main">
+
+      <!-- Библиотека песен -->
+      <section id="library" class="library">
+        <div class="library__head">
+          <h2 class="shine-text">Что сыграем сегодня?</h2>
+          <button id="addSong" class="btn btn--primary" type="button">＋ Добавить песню</button>
+          <input id="fileInput" type="file" accept=".mid,.midi,audio/midi,audio/x-midi" hidden>
+        </div>
+        <div id="songGrid" class="song-grid"></div>
+        <p class="library__hint">Свой MIDI-файл (.mid) можно просто перетащить в это окно.</p>
+      </section>
+
+      <!-- Сцена с падающими нотами -->
+      <section id="stage" class="stage" hidden>
+        <div class="stage__head">
+          <button id="backBtn" class="btn btn--ghost" type="button">← К песням</button>
+          <h2 id="stageTitle" class="stage__title shine-text"></h2>
+          <button id="pauseBtn" class="btn btn--ghost" type="button">Пауза</button>
+          <button id="restartBtn" class="btn btn--ghost" type="button">↺ Сначала</button>
+        </div>
+
+        <div class="controls glass">
+          <label class="control">
+            <span>Режим</span>
+            <select id="modeSelect" class="select">
+              <option value="wait">Ждать верную ноту</option>
+              <option value="tempo">Играть в темпе</option>
+              <option value="listen">Послушать песню</option>
+            </select>
+          </label>
+          <label class="control control--wide">
+            <span>Темп: <output id="tempoValue">100</output> %</span>
+            <input id="tempoRange" type="range" min="25" max="150" step="5">
+          </label>
+          <label class="control">
+            <span>Руки</span>
+            <select id="handSelect" class="select">
+              <option value="both">Обе руки</option>
+              <option value="right">Только правая</option>
+              <option value="left">Только левая</option>
+            </select>
+          </label>
+          <div class="control">
+            <span>Транспонирование</span>
+            <div class="stepper">
+              <button id="transposeDown" class="btn btn--ghost btn--round" type="button" aria-label="На полутон ниже">−</button>
+              <output id="transposeValue">0</output>
+              <button id="transposeUp" class="btn btn--ghost btn--round" type="button" aria-label="На полутон выше">+</button>
+            </div>
+          </div>
+          <div class="legend">
+            <span><i class="swatch swatch--right"></i> правая рука</span>
+            <span><i class="swatch swatch--left"></i> левая рука</span>
+          </div>
+        </div>
+
+        <div id="roll" class="roll">
+          <div class="roll__progress" aria-hidden="true"><i id="progressBar"></i></div>
+          <canvas id="rollCanvas"></canvas>
+          <div id="streak" class="streak" hidden></div>
+          <div id="stageMessage" class="roll__message"></div>
+        </div>
+      </section>
+
+      <!-- Экранная клавиатура (видна всегда) -->
+      <div id="keyboard" class="keyboard" aria-label="Экранная клавиатура"></div>
+      <p class="kbd-hint">
+        Без синтезатора: клавиши ноутбука <kbd>A</kbd> <kbd>W</kbd> <kbd>S</kbd> <kbd>E</kbd> <kbd>D</kbd> <kbd>F</kbd> <kbd>T</kbd> <kbd>G</kbd> <kbd>Y</kbd> <kbd>H</kbd> <kbd>U</kbd> <kbd>J</kbd> <kbd>K</kbd> — ноты от До до До,
+        <kbd>Z</kbd> / <kbd>X</kbd> — октава ниже / выше (сейчас от <span id="pcOctave">До4</span>).
+      </p>
+
+      <!-- Проверка клавиатуры и настройки -->
+      <details id="checkPanel" class="panel glass">
+        <summary>Проверка клавиатуры и настройки</summary>
+        <div class="panel__body">
+          <div class="panel__col">
+            <h3>Настройки</h3>
+            <label class="check">
+              <input id="ignorePads" type="checkbox">
+              <span>Игнорировать 10-й канал (пэды)</span>
+            </label>
+            <label class="check">
+              <input id="anyOctave" type="checkbox">
+              <span>Засчитывать ноту в любой октаве</span>
+            </label>
+            <label class="control">
+              <span>Нижняя клавиша на экране</span>
+              <select id="lowNote" class="select"></select>
+            </label>
+            <label class="control">
+              <span>Сколько клавиш показывать</span>
+              <select id="keyCount" class="select">
+                <option value="25">25 клавиш (2 октавы)</option>
+                <option value="37">37 клавиш (3 октавы)</option>
+                <option value="49">49 клавиш (4 октавы, как у V49)</option>
+                <option value="61">61 клавиша (5 октав)</option>
+              </select>
+            </label>
+            <button id="resetGift" class="btn btn--ghost btn--small" type="button">🎀 Показать поздравление заново при следующем открытии</button>
+            <p class="panel__note">
+              Кнопки Octave на Alesis V49 сдвигают ноты. Если нажатая клавиша подсвечивается не там,
+              поменяй нижнюю клавишу здесь или верни октаву на синтезаторе.
+            </p>
+          </div>
+          <div class="panel__col panel__col--log">
+            <h3>Последние 20 MIDI-сообщений</h3>
+            <p id="heldNotes" class="held">Сейчас нажато: ничего</p>
+            <ol id="midiLog" class="log"><li class="log__empty">Нажми любую клавишу — здесь появится, что именно пришло.</li></ol>
+          </div>
+        </div>
+      </details>
+    </main>
+  </div>
+
+  <!-- ===================== Диалоги ===================== -->
+  <dialog id="importDialog" class="dialog">
+    <form id="importForm" method="dialog">
+      <h2 class="shine-text">Новая песня ✦</h2>
+      <label class="control">
+        <span>Название</span>
+        <input id="importTitle" class="input" type="text" maxlength="80" required>
+      </label>
+      <p class="dialog__label">Какой рукой играть каждую дорожку?</p>
+      <div id="importTracks" class="tracks"></div>
+      <p id="importError" class="dialog__error" hidden></p>
+      <div class="dialog__actions">
+        <button id="importCancel" class="btn btn--ghost" type="button">Отмена</button>
+        <button class="btn btn--primary" type="submit">Сохранить песню</button>
+      </div>
+    </form>
+  </dialog>
+
+  <dialog id="renameDialog" class="dialog">
+    <form id="renameForm" method="dialog">
+      <h2 class="shine-text">Переименовать песню</h2>
+      <label class="control">
+        <span>Название</span>
+        <input id="renameTitle" class="input" type="text" maxlength="80" required>
+      </label>
+      <div class="dialog__actions">
+        <button id="renameCancel" class="btn btn--ghost" type="button">Отмена</button>
+        <button class="btn btn--primary" type="submit">Сохранить</button>
+      </div>
+    </form>
+  </dialog>
+
+  <dialog id="resultDialog" class="dialog dialog--result">
+    <div id="resultCrown" class="result__crown" aria-hidden="true">👑</div>
+    <h2 id="resultPhrase" class="shine-text"></h2>
+    <div class="result__numbers">
+      <div><strong id="resultAccuracy" class="shine-text">0 %</strong><span>точность</span></div>
+      <div><strong id="resultErrors" class="shine-text">0</strong><span id="resultErrorsLabel">ошибок</span></div>
+    </div>
+    <p id="resultBest" class="result__best"></p>
+    <div class="dialog__actions dialog__actions--center">
+      <button id="resultBack" class="btn btn--ghost" type="button">К песням</button>
+      <button id="resultAgain" class="btn btn--primary" type="button" autofocus>Ещё раз</button>
+    </div>
+  </dialog>
+
+  <canvas id="fx" class="fx" popover="manual" aria-hidden="true"></canvas>
+  <div id="toast" class="toast" role="alert" hidden></div>
+  <div id="dropOverlay" class="drop-overlay" hidden><div>Отпусти MIDI-файл здесь ♡</div></div>
+
+  <!-- Локальная копия @tonejs/midi (без CDN): создаёт глобальный класс Midi -->
+  <script src="vendor/tonejs-midi/Midi.js"></script>
+  <script type="module" src="js/main.js"></script>
+</body>
+</html>

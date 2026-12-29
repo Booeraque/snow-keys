@@ -1,0 +1,216 @@
+// Тесты логики тренажёра (Wait Mode и подготовка песни). Запуск: node --test
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { WaitMatcher, Player, buildSteps, fitOctaveShift, isBetterResult, LEAD_IN_BEATS } from '../js/player.js';
+
+const C4 = 60;
+const D4 = 62;
+const E4 = 64;
+const G4 = 67;
+
+test('Wait Mode: правильная нота засчитывается, неправильная нет', () => {
+  const matcher = new WaitMatcher([C4], { anyOctave: false });
+  assert.equal(matcher.press(D4), 'wrong');
+  assert.equal(matcher.complete, false);
+  assert.equal(matcher.press(C4), 'complete');
+  assert.equal(matcher.complete, true);
+});
+
+test('Wait Mode: аккорд засчитывается, только когда нажаты все ноты', () => {
+  const matcher = new WaitMatcher([C4, E4, G4], { anyOctave: false });
+  assert.equal(matcher.press(G4), 'correct'); // порядок нажатия не важен
+  assert.equal(matcher.press(C4), 'correct');
+  assert.equal(matcher.complete, false);
+  assert.equal(matcher.press(D4), 'wrong'); // лишняя нота не засчитывает аккорд
+  assert.equal(matcher.complete, false);
+  assert.equal(matcher.press(E4), 'complete');
+});
+
+test('Wait Mode: если ноту аккорда отпустили раньше времени, её надо нажать снова', () => {
+  const matcher = new WaitMatcher([C4, E4], { anyOctave: false });
+  matcher.press(C4);
+  matcher.release(C4);
+  assert.equal(matcher.press(E4), 'correct', 'До уже отпущена — аккорд не собран');
+  assert.equal(matcher.press(C4), 'complete');
+});
+
+test('опция «любая октава»: включена — подходит любое «До»', () => {
+  const matcher = new WaitMatcher([C4], { anyOctave: true });
+  assert.equal(matcher.press(C4 + 1), 'wrong'); // До# — это другая нота
+  assert.equal(matcher.press(C4 - 24), 'complete'); // До на две октавы ниже
+});
+
+test('опция «любая октава»: выключена — нужна точная клавиша', () => {
+  const matcher = new WaitMatcher([C4], { anyOctave: false });
+  assert.equal(matcher.press(C4 + 12), 'wrong');
+  assert.equal(matcher.press(C4 - 12), 'wrong');
+  assert.equal(matcher.press(C4), 'complete');
+});
+
+test('«любая октава» с аккордом: ноты можно брать в разных октавах', () => {
+  const matcher = new WaitMatcher([C4, E4, G4], { anyOctave: true });
+  assert.equal(matcher.press(C4 - 12), 'correct');
+  assert.equal(matcher.press(C4 + 12), 'correct', 'второе «До» не заменяет Ми и Соль');
+  assert.equal(matcher.press(E4 + 12), 'correct');
+  assert.equal(matcher.press(G4), 'complete');
+});
+
+// --- Проигрыватель ---
+
+const song = (notes, tempo = 60) => ({
+  tempo,
+  notes: notes.map(([midi, start, duration = 1, hand = 'right']) => ({ midi, start, duration, hand })),
+});
+const exact = { mode: 'wait', anyOctave: false };
+
+test('Player (ожидание): песня останавливается на ноте и идёт дальше после верной клавиши', () => {
+  const player = new Player(song([[C4, 0], [D4, 1], [E4, 2]]), exact);
+  player.tick(100); // сколько бы ни прошло времени…
+  assert.equal(player.time, 0, '…песня стоит на первой ноте');
+  assert.equal(player.waiting, true);
+
+  assert.equal(player.press(E4).result, 'wrong');
+  assert.equal(player.time, 0);
+  assert.equal(player.index, 0, 'неверная нота не продвигает песню');
+
+  assert.equal(player.press(C4).result, 'complete');
+  assert.equal(player.index, 1);
+  player.tick(100);
+  assert.equal(player.time, 1, 'остановилась на второй ноте');
+
+  player.press(D4);
+  player.tick(100);
+  player.press(E4);
+  const events = player.tick(100);
+  assert.deepEqual(events, [{ type: 'finished' }]);
+  assert.deepEqual(player.result(), { accuracy: 75, errors: 1, hits: 3, steps: 3 });
+});
+
+test('Player: повторяющаяся нота требует нового нажатия', () => {
+  const player = new Player(song([[C4, 0], [C4, 1], [C4, 2]]), exact);
+  player.tick(100);
+  assert.equal(player.press(C4).result, 'complete');
+  player.tick(100); // клавиша всё ещё зажата
+  assert.equal(player.index, 1, 'второе «До» само не засчиталось');
+  assert.equal(player.waiting, true);
+  player.release(C4);
+  assert.equal(player.press(C4).result, 'complete');
+  assert.equal(player.index, 2);
+});
+
+test('Player: аккорд в песне — один шаг, нужны все ноты', () => {
+  const player = new Player(song([[C4, 0], [E4, 0], [G4, 0], [D4, 2]]), exact);
+  assert.equal(player.steps.length, 2);
+  player.tick(100);
+  assert.equal(player.press(C4).result, 'correct');
+  assert.equal(player.press(E4).result, 'correct');
+  assert.equal(player.index, 0);
+  assert.equal(player.press(G4).result, 'complete');
+  assert.equal(player.index, 1);
+  assert.equal(player.errors, 0);
+});
+
+test('Player: «любая октава» и аккорд с одной нотой в двух октавах', () => {
+  // До3 + До4 + Ми4, потом Ре4. При «любой октаве» шаг засчитан после До3 и Ми4,
+  // а До4 долетает чуть позже — это не должно стать ошибкой следующего шага.
+  const player = new Player(song([[48, 0], [C4, 0], [E4, 0], [D4, 1]]), { mode: 'wait', anyOctave: true });
+  player.tick(100);
+  assert.equal(player.press(48).result, 'correct');
+  assert.equal(player.press(E4).result, 'complete');
+  player.tick(0.02);
+  assert.equal(player.press(C4).result, 'ignored', '«хвост» аккорда');
+  assert.equal(player.errors, 0);
+  // Но спустя время та же клавиша — уже обычная ошибка.
+  player.tick(1);
+  assert.equal(player.press(C4).result, 'wrong');
+  assert.equal(player.press(D4).result, 'complete');
+  assert.equal(player.errors, 1);
+});
+
+test('Player: «любая октава» засчитывает ноту на другой октаве', () => {
+  const any = new Player(song([[C4, 0]]), { mode: 'wait', anyOctave: true });
+  any.tick(100);
+  assert.equal(any.press(C4 + 12).result, 'complete');
+
+  const strict = new Player(song([[C4, 0]]), exact);
+  strict.tick(100);
+  assert.equal(strict.press(C4 + 12).result, 'wrong');
+});
+
+test('Player: клавиши до начала песни и в режиме прослушивания ошибкой не считаются', () => {
+  const player = new Player(song([[C4, 0]]), exact);
+  assert.equal(player.time, -LEAD_IN_BEATS);
+  assert.equal(player.press(D4).result, 'ignored');
+  assert.equal(player.errors, 0);
+
+  const listen = new Player(song([[C4, 0], [D4, 1]]), { mode: 'listen' });
+  const played = [];
+  for (let i = 0; i < 200; i += 1) {
+    for (const event of listen.tick(0.05)) if (event.type === 'play') played.push(...event.notes.map((n) => n.midi));
+  }
+  assert.deepEqual(played, [C4, D4]);
+  assert.equal(listen.finished, true);
+  assert.equal(listen.press(C4).result, 'ignored');
+});
+
+test('Player (в темпе): пропущенная нота — ошибка, сыгранная вовремя — попадание', () => {
+  const player = new Player(song([[C4, 0], [D4, 2]]), { mode: 'tempo', anyOctave: false });
+  player.tick(LEAD_IN_BEATS); // 60 уд/мин: 1 секунда = 1 доля → время 0
+  assert.equal(player.press(C4).result, 'complete');
+  player.tick(5); // вторую ноту пропустили
+  assert.equal(player.steps[1].state, 'missed');
+  assert.deepEqual(player.result(), { accuracy: 50, errors: 1, hits: 1, steps: 2 });
+});
+
+test('темп и выбор руки', () => {
+  const both = song([[C4, 0, 1, 'right'], [48, 0, 1, 'left'], [D4, 1, 1, 'right']]);
+  assert.equal(buildSteps(both.notes, { hand: 'right' }).steps.length, 2);
+  assert.deepEqual(buildSteps(both.notes, { hand: 'left' }).steps[0].notes.map((n) => n.midi), [48]);
+  assert.equal(buildSteps(both.notes, { hand: 'both' }).steps[0].notes.length, 2);
+
+  const half = new Player(song([[C4, 10]], 120), { tempoPercent: 50 });
+  assert.equal(half.beatsPerSecond, 1); // 120 уд/мин × 50 % = 1 доля в секунду
+});
+
+test('транспонирование и автоподбор октавы', () => {
+  assert.equal(buildSteps(song([[C4, 0]]).notes, { transpose: 2 }).steps[0].notes[0].midi, D4);
+  // Диапазон C2–C6 (36–84): песня слишком высоко → сдвиг на октаву вниз.
+  assert.equal(fitOctaveShift([86, 88, 91], 36, 84), -12);
+  assert.equal(fitOctaveShift([24, 28, 31], 36, 84), 12);
+  assert.equal(fitOctaveShift([60, 64, 67], 36, 84), 0);
+  // Маленькая клавиатура на 25 клавиш (C3–C5): всё равно всё попадает в диапазон.
+  const { steps, octaveShift } = buildSteps(song([[90, 0], [93, 1], [30, 2]]).notes, { lo: 48, hi: 72 });
+  assert.equal(octaveShift, -24);
+  for (const step of steps) for (const note of step.notes) assert.ok(note.midi >= 48 && note.midi <= 72);
+});
+
+test('сравнение результатов', () => {
+  assert.equal(isBetterResult({ accuracy: 90, errors: 2 }, null), true);
+  assert.equal(isBetterResult({ accuracy: 95, errors: 1 }, { accuracy: 90, errors: 2 }), true);
+  assert.equal(isBetterResult({ accuracy: 80, errors: 1 }, { accuracy: 90, errors: 2 }), false);
+});
+
+test('встроенная песня: корректный формат и удобный диапазон', () => {
+  const anthem = JSON.parse(readFileSync(new URL('../songs/gimn-ukrainy.json', import.meta.url)));
+  assert.ok(anthem.title && anthem.tempo > 0);
+  assert.ok(anthem.notes.length > 50);
+  let cursor = 0;
+  for (const note of anthem.notes) {
+    assert.equal(note.hand, 'right');
+    assert.ok(Number.isInteger(note.midi) && note.midi >= 55 && note.midi <= 72, 'в пределах одной руки у середины клавиатуры');
+    assert.ok(note.duration > 0);
+    assert.ok(note.start >= cursor, 'мелодия одноголосная, ноты не накладываются');
+    cursor = note.start + note.duration;
+  }
+  assert.equal(Math.ceil(cursor / 4), 32, '32 такта 4/4 (в конце — пауза)');
+  // Песня проходится до конца в режиме ожидания.
+  const player = new Player(anthem, { mode: 'wait', anyOctave: false });
+  for (const step of [...player.steps]) {
+    player.tick(100);
+    assert.equal(player.press(step.notes[0].midi).result, 'complete');
+    player.release(step.notes[0].midi);
+  }
+  assert.equal(player.tick(100).at(-1).type, 'finished');
+  assert.equal(player.result().accuracy, 100);
+});
