@@ -728,7 +728,8 @@ async function handleFile(file, slotId = null) {
     return;
   }
   const slot = SLOTS.find((item) => item.id === slotId);
-  const fallbackTitle = parsed.name || file.name.replace(/\.midi?$/i, '');
+  // Имя файла обычно понятнее, чем название внутри MIDI (там часто просто «Piano»).
+  const fallbackTitle = file.name.replace(/\.midi?$/i, '').replace(/[-_]+/g, ' ').trim() || parsed.name;
   openImportDialog(parsed, slotId, slot && !slot.label.includes('…') ? slot.label : fallbackTitle);
 }
 
@@ -995,7 +996,7 @@ function drawRoll() {
 
   ctx.textAlign = 'center';
   ctx.textBaseline = 'bottom';
-  ctx.font = '800 11px Nunito, system-ui, sans-serif';
+  ctx.font = '800 11px "Shantell Sans", system-ui, sans-serif';
 
   for (const step of player.steps) {
     // Шаги отсортированы по времени: всё, что выше экрана, рисовать не нужно.

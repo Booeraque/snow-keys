@@ -16,7 +16,7 @@ const BEST_KEY = 'best';
 /** «Заглушки» для песен, чьи мелодии защищены авторским правом. */
 export const SLOTS = [
   { id: 'slot-tokyo-ghoul', label: 'Токийский гуль — опенинг' },
-  { id: 'slot-bladee', label: 'Bladee — …' },
+  { id: 'slot-bladee', label: 'Bladee — Be Nice 2 Me' },
 ];
 
 /** Нота До первой октавы: всё, что ниже, при авторазделении уходит в левую руку. */

@@ -3,9 +3,9 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>С Новым годом! ♡ Снежные клавиши</title>
+  <title>Labubu keys ♡ С Новым годом!</title>
   <meta name="description" content="Новогодний подарок и тренажёр игры на синтезаторе">
-  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ctext y='.9em' font-size='90'%3E%E2%9D%84%EF%B8%8F%3C/text%3E%3C/svg%3E">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ctext y='.9em' font-size='90'%3E%F0%9F%8E%80%3C/text%3E%3C/svg%3E">
   <link rel="stylesheet" href="css/style.css">
 </head>
 <body>
@@ -33,7 +33,7 @@
   <!-- ===================== Тренажёр ===================== -->
   <div id="app" class="app">
     <header class="topbar glass">
-      <div class="brand shine-text">Снежные клавиши</div>
+      <div class="brand"><span class="brand__bow" aria-hidden="true">🎀</span><span class="shine-text">Labubu keys</span></div>
 
       <div id="midiStatus" class="status status--off" role="status">
         <span class="status__dot" aria-hidden="true"></span>
@@ -50,6 +50,9 @@
       <button id="muteBtn" class="btn btn--ghost" type="button" aria-pressed="false">Без звука</button>
       <button id="giftAgain" class="btn btn--ghost btn--small" type="button">♡ Открыть поздравление ещё раз</button>
     </header>
+
+    <!-- Бегущая лента -->
+    <div class="ticker" aria-hidden="true"><div class="ticker__track"><span> ✦ Labubu keys ✦ играй ✦ сияй ✦ slay ✦ ты умница ✦ ещё разок ✦ до ре ми ✦ королева клавиш</span><span> ✦ Labubu keys ✦ играй ✦ сияй ✦ slay ✦ ты умница ✦ ещё разок ✦ до ре ми ✦ королева клавиш</span><span> ✦ Labubu keys ✦ играй ✦ сияй ✦ slay ✦ ты умница ✦ ещё разок ✦ до ре ми ✦ королева клавиш</span><span> ✦ Labubu keys ✦ играй ✦ сияй ✦ slay ✦ ты умница ✦ ещё разок ✦ до ре ми ✦ королева клавиш</span></div></div>
 
     <!-- Важные сообщения: неподходящий браузер, заблокированный звук -->
     <div id="notices" class="notices">
