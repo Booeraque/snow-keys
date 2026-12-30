@@ -2,7 +2,7 @@
 // падающие ноты, экранная клавиатура, панель проверки и настройки.
 // Логика MIDI живёт в midi.js, звук — в audio.js, правила тренажёра — в player.js.
 
-import { GREETING_TITLE, GREETING_TEXT, GREETING_SIGNATURE, GREETING_PHOTOS, NAME } from './greeting.js';
+import { GREETING_TITLE, GREETING_TEXT, GREETING_SIGNATURE, GREETING_PHOTOS, GREETING_SHOW_AT, NAME } from './greeting.js';
 import {
   MidiManager,
   NoteTracker,
@@ -154,7 +154,37 @@ function setupGift() {
   $('giftAgain').addEventListener('click', showGift);
 
   // Первый визит — показываем поздравление, дальше сразу тренажёр.
-  if (!loadJson('giftSeen', false)) showGift();
+  if (!giftAlreadySeen()) showGift();
+
+  // В назначенный момент поздравление показывается ещё раз. Если страница уже
+  // открыта — ставим таймер; после сна ноутбука проверяем заново.
+  const delay = GIFT_SHOW_AT - Date.now();
+  if (delay > 0 && delay < 2 ** 31) setTimeout(showGiftOnTime, delay);
+  document.addEventListener('visibilitychange', () => {
+    if (!document.hidden) showGiftOnTime();
+  });
+}
+
+/** Назначенный момент повторного показа (0 — не задан). */
+const GIFT_SHOW_AT = Date.parse(GREETING_SHOW_AT) || 0;
+
+/** Видели ли поздравление. После назначенного момента считается только просмотр позже него. */
+function giftAlreadySeen() {
+  if (!loadJson('giftSeen', false)) return false;
+  const due = GIFT_SHOW_AT > 0 && Date.now() >= GIFT_SHOW_AT;
+  return !(due && loadJson('giftSeenAt', 0) < GIFT_SHOW_AT);
+}
+
+/** Показывает поздравление поверх тренажёра, если пришло время. */
+function showGiftOnTime() {
+  if (isGiftOpen() || giftAlreadySeen()) return;
+  if (document.querySelector('dialog[open]')) {
+    setTimeout(showGiftOnTime, 5000); // не перебиваем открытое окно — подождём, пока его закроют
+    return;
+  }
+  releaseEverything();
+  if (player && !player.finished) setPaused(true);
+  showGift();
 }
 
 function showGift() {
@@ -174,6 +204,7 @@ function enterApp() {
   // Самое важное: запускаем AudioContext прямо в обработчике жеста.
   synth.unlock();
   saveJson('giftSeen', true);
+  saveJson('giftSeenAt', Date.now());
   const button = $('giftStart').getBoundingClientRect();
   sparkles.burst(button.left + button.width / 2, button.top + button.height / 2, { count: 46, power: 520, hearts: 0.6, size: 12 });
   $('gift').classList.add('gift--leaving');
