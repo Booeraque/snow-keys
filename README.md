@@ -1,8 +1,6 @@
-# Labubu keys
+# MIDI Piano Trainer
 
 A small browser piano trainer for a USB MIDI keyboard, made as a personal New Year gift.
-
-**Live:** https://booeraque.github.io/snow-keys/
 
 - Plain HTML, CSS and JavaScript (ES modules). No build step, no server, no external requests.
 - Web MIDI for the keyboard, Web Audio for the sound (the keyboard itself has no speakers).
