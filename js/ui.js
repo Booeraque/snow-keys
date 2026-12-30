@@ -860,8 +860,8 @@ async function importPack(file, dropSlotId = null) {
       }));
       if (notes.some((note) => !Number.isFinite(note.midi) || !Number.isFinite(note.start) || !(note.duration > 0))) throw new Error('bad notes');
       const id = `file-${String(pack.id || pack.title)}`;
-      // Песня может сама сказать, в какой слот ей лечь (поле "slot"), или её бросили на карточку слота.
-      const slotId = [dropSlotId, pack.slot].find((value) => SLOTS.some((slot) => slot.id === value)) || null;
+      // Песня может сама сказать, в какой слот ей лечь (поле "slot"); иначе — слот, на карточку которого её бросили.
+      const slotId = [pack.slot, dropSlotId].find((value) => SLOTS.some((slot) => slot.id === value)) || null;
       added = [{ id, title: pack.title, tempo: Number(pack.tempo) || 100, slotId, builtin: false, notes }];
       if (typeof pack.icon === 'string' && !songIcons[id]) songIcons[id] = { emoji: pack.icon };
     } else {

@@ -36,6 +36,9 @@ export class WaitMatcher {
   constructor(requiredNotes, { anyOctave = true } = {}) {
     this.anyOctave = anyOctave;
     this.required = new Set(requiredNotes.map((note) => this.keyOf(note)));
+    /** Точные клавиши шага и те из них, что уже были нажаты физически. */
+    this.exact = new Set(requiredNotes);
+    this.played = new Set();
     /** Ключ ноты → набор физически нажатых клавиш, которые её закрывают. */
     this.pressed = new Map();
     this.complete = this.required.size === 0;
@@ -61,8 +64,20 @@ export class WaitMatcher {
     if (!this.required.has(key)) return 'wrong';
     if (!this.pressed.has(key)) this.pressed.set(key, new Set());
     this.pressed.get(key).add(note);
+    this.played.add(note);
     if (this.pressed.size === this.required.size) this.complete = true;
     return this.complete ? 'complete' : 'correct';
+  }
+
+  /**
+   * «Хвост» аккорда: клавиша входит в шаг, но ещё не нажималась. Так бывает,
+   * когда нота записана в двух октавах (До-Соль-До): шаг засчитан уже по первой
+   * «До», а вторая приходит мгновением позже. Срабатывает один раз на клавишу.
+   */
+  takeTail(note) {
+    if (!this.exact.has(note) || this.played.has(note)) return false;
+    this.played.add(note);
+    return true;
   }
 
   /** Отпускание клавиши: недособранный аккорд «рассыпается». */
@@ -338,11 +353,13 @@ export class Player {
     if (this.finished || this.options.mode === 'listen') return { result: 'ignored', targets: [] };
 
     // Запоздавшая нота только что сыгранного аккорда — не ошибка.
+    const inTail = this.previousMatcher !== null && this.clock - this.previousDoneAt <= CHORD_TAIL_SECONDS;
     const isChordTail =
-      this.previousMatcher !== null &&
-      this.clock - this.previousDoneAt <= CHORD_TAIL_SECONDS &&
+      inTail &&
       this.previousMatcher.accepts(midi) &&
-      !(step && this.matcher.accepts(midi));
+      // Ещё не нажатая клавиша того же аккорда — всегда его хвост, даже если
+      // такая же нота стоит в следующем шаге.
+      (this.previousMatcher.takeTail(midi) || !(step && this.matcher.accepts(midi)));
     if (isChordTail || !step) return { result: 'ignored', targets: [] };
 
     const distance = step.start - this.time; // сколько долей до ноты

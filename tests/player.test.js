@@ -266,3 +266,28 @@ test('Уровни: у песни из одной мелодии лёгкой в
   for (const note of easy) assert.ok(anthem.notes.some((other) => other.midi === note.midi && other.start === note.start));
   assert.ok(buildSteps(easy).steps.every((step) => step.notes.length === 1));
 });
+
+test('Wait Mode: вторая октава того же аккорда не засчитывается как следующая нота', () => {
+  // До-Соль-До-Соль, затем одиночное До: аккорд собран уже по двум клавишам,
+  // оставшиеся две — его «хвост», а не следующий шаг и не ошибка.
+  const song = {
+    tempo: 100,
+    notes: [
+      ...[48, 55, 60, 79].map((midi) => ({ midi, start: 0, duration: 0.5, hand: 'right' })),
+      { midi: 60, start: 1, duration: 0.5, hand: 'right' },
+      { midi: 62, start: 2, duration: 0.5, hand: 'right' },
+    ],
+  };
+  const player = new Player(song, { mode: 'wait' });
+  player.tick(LEAD_IN_BEATS * 0.6 + 0.01);
+  assert.equal(player.press(48).result, 'correct');
+  assert.equal(player.press(55).result, 'complete');
+  assert.equal(player.press(60).result, 'ignored');
+  assert.equal(player.press(79).result, 'ignored');
+  assert.equal(player.index, 1);
+  assert.equal(player.errors, 0);
+  // Теперь то же До нажато ещё раз — это уже следующий шаг.
+  assert.equal(player.press(60).result, 'complete');
+  assert.equal(player.index, 2);
+  assert.equal(player.errors, 0);
+});
