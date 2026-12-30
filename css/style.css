@@ -488,6 +488,25 @@ button.card__icon { padding: 0; cursor: pointer; font-family: inherit; overflow:
 .card__title { font-size: 1.2rem; }
 .card__sub { color: var(--muted); font-size: 0.9rem; }
 .card__note { color: var(--muted); font-size: 0.8rem; font-style: italic; }
+/* Сложность — две «клавиши» рядом */
+.levels { display: inline-flex; align-self: flex-start; gap: 6px; margin-top: 8px; }
+.levels__btn {
+  padding: 0.22em 0.75em;
+  border: 2px solid var(--ink);
+  border-radius: 10px;
+  background: #fff;
+  color: var(--ink);
+  font: inherit;
+  font-size: 0.82rem;
+  font-weight: 700;
+  cursor: pointer;
+  opacity: 0.55;
+  transition: transform 0.12s, opacity 0.12s, box-shadow 0.12s;
+}
+.levels__btn:hover { opacity: 0.9; }
+.levels__btn.is-active { opacity: 1; background: var(--blush); box-shadow: 2px 2px 0 var(--ink); transform: translate(-1px, -1px); }
+#stageLevel .levels { margin-top: 0; }
+.select:disabled { opacity: 0.45; cursor: not-allowed; }
 /* Результат — бирка */
 .card__best {
   align-self: flex-start;

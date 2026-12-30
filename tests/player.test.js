@@ -2,7 +2,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { WaitMatcher, Player, buildSteps, fitOctaveShift, isBetterResult, LEAD_IN_BEATS } from '../js/player.js';
+import { WaitMatcher, Player, buildSteps, fitOctaveShift, isBetterResult, LEAD_IN_BEATS, simplifyNotes, notesForLevel, hasEasyLevel } from '../js/player.js';
 
 const C4 = 60;
 const D4 = 62;
@@ -213,4 +213,56 @@ test('встроенная песня: корректный формат и уд
   }
   assert.equal(player.tick(100).at(-1).type, 'finished');
   assert.equal(player.result().accuracy, 100);
+});
+
+// ---------------------------------------------------------------------------
+// Сложность: лёгкая версия песни
+// ---------------------------------------------------------------------------
+
+test('simplifyNotes: остаётся одна верхняя нота правой руки на каждый момент', () => {
+  const notes = [
+    { midi: 60, start: 0, duration: 1, hand: 'right' },
+    { midi: 67, start: 0, duration: 1, hand: 'right' },
+    { midi: 48, start: 0, duration: 2, hand: 'left' },
+    { midi: 64, start: 1, duration: 1, hand: 'right' },
+    { midi: 43, start: 1.5, duration: 1, hand: 'left' },
+  ];
+  const easy = simplifyNotes(notes);
+  assert.deepEqual(easy.map((note) => [note.midi, note.start]), [[67, 0], [64, 1]]);
+  assert.ok(easy.every((note) => note.hand === 'right'));
+});
+
+test('simplifyNotes: быстрые ноты прореживаются, сильная доля важнее', () => {
+  const notes = [0, 0.25, 0.5, 0.75, 1, 1.25, 2].map((start, index) => ({ midi: 60 + index, start, duration: 0.25, hand: 'right' }));
+  const starts = simplifyNotes(notes).map((note) => note.start);
+  assert.deepEqual(starts, [0, 0.5, 1, 2]);
+  // Нота не на доле уступает место ноте на доле.
+  const swing = [0.75, 1, 2].map((start, index) => ({ midi: 60 + index, start, duration: 0.25, hand: 'right' }));
+  assert.deepEqual(simplifyNotes(swing).map((note) => note.start), [1, 2]);
+});
+
+test('simplifyNotes: повторное упрощение ничего не меняет, песня без правой руки не пустеет', () => {
+  const notes = [0, 0.25, 0.5, 1].map((start, index) => ({ midi: 60 + index, start, duration: 1, hand: 'right' }));
+  const once = simplifyNotes(notes);
+  assert.deepEqual(simplifyNotes(once), once);
+  // Ноты не накладываются друг на друга.
+  for (let i = 1; i < once.length; i += 1) assert.ok(once[i - 1].start + once[i - 1].duration <= once[i].start + 1e-9);
+  const leftOnly = [{ midi: 40, start: 0, duration: 1, hand: 'left' }];
+  assert.equal(simplifyNotes(leftOnly).length, 1);
+  assert.deepEqual(simplifyNotes([]), []);
+});
+
+test('Уровни: у песни из одной мелодии лёгкой версии нет, у песни с аккордами — есть', () => {
+  // Гимн записан одной мелодией, упрощать в нём нечего.
+  const anthem = JSON.parse(readFileSync(new URL('../songs/gimn-ukrainy.json', import.meta.url), 'utf8'));
+  assert.equal(hasEasyLevel(anthem), false);
+  assert.equal(notesForLevel(anthem, 'full'), anthem.notes);
+
+  // Добавляем к гимну аккомпанемент: бас левой рукой и терцию под мелодией.
+  const rich = { notes: anthem.notes.flatMap((note) => [note, { ...note, midi: note.midi - 4 }, { ...note, midi: note.midi - 24, hand: 'left' }]) };
+  assert.equal(hasEasyLevel(rich), true);
+  const easy = notesForLevel(rich, 'easy');
+  assert.equal(easy.length, anthem.notes.length);
+  for (const note of easy) assert.ok(anthem.notes.some((other) => other.midi === note.midi && other.start === note.start));
+  assert.ok(buildSteps(easy).steps.every((step) => step.notes.length === 1));
 });

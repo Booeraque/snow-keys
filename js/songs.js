@@ -17,6 +17,7 @@ const BEST_KEY = 'best';
 export const SLOTS = [
   { id: 'slot-tokyo-ghoul', label: 'Токийский гуль — опенинг' },
   { id: 'slot-bladee', label: 'Bladee — Be Nice 2 Me' },
+  { id: 'slot-bts', label: 'BTS — Blood Sweat & Tears' },
 ];
 
 /** Нота До первой октавы: всё, что ниже, при авторазделении уходит в левую руку. */

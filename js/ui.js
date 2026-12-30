@@ -15,7 +15,7 @@ import {
   isBlackKey,
 } from './midi.js';
 import { Synth, SOUNDS } from './audio.js';
-import { Player, isBetterResult } from './player.js';
+import { Player, isBetterResult, LEVELS, notesForLevel, hasEasyLevel } from './player.js';
 import {
   SLOTS,
   unpackSong,
@@ -50,6 +50,7 @@ const DEFAULT_SETTINGS = {
   hand: 'both',
   lowNote: 36, // C2 — нижняя клавиша V49 без сдвига октавы
   keyCount: 49,
+  levels: {}, // выбранная сложность по песням: { id песни: 'easy' | 'full' }
 };
 
 const settings = { ...DEFAULT_SETTINGS, ...loadJson('settings', {}) };
@@ -631,8 +632,54 @@ function renderLibrary() {
   $('songGrid').replaceChildren(...cards);
 }
 
+// --- Сложность ---
+
+const easyCache = new WeakMap();
+
+/** Есть ли у песни лёгкая версия (считаем один раз на песню). */
+function songHasEasy(song) {
+  if (!easyCache.has(song)) easyCache.set(song, hasEasyLevel(song));
+  return easyCache.get(song);
+}
+
+/** Выбранная сложность песни. Новичку по умолчанию предлагаем лёгкую. */
+function levelOf(song) {
+  if (!songHasEasy(song)) return 'full';
+  return settings.levels[song.id] === 'full' ? 'full' : 'easy';
+}
+
+/** Ключ лучшего результата: у каждой сложности свой рекорд. */
+function bestKey(song) {
+  return levelOf(song) === 'easy' ? `${song.id}::easy` : song.id;
+}
+
+/** Переключатель «Лёгкая / Полная». Если лёгкой версии нет — ничего не рисуем. */
+function levelToggle(song, onChange) {
+  if (!songHasEasy(song)) return null;
+  const current = levelOf(song);
+  return el(
+    'div',
+    { class: 'levels', role: 'group', 'aria-label': 'Сложность' },
+    LEVELS.map((level) =>
+      el('button', {
+        class: `levels__btn${level.id === current ? ' is-active' : ''}`,
+        type: 'button',
+        text: level.label,
+        title: level.title,
+        'aria-pressed': String(level.id === current),
+        onclick: () => {
+          if (level.id === levelOf(song)) return;
+          settings.levels = { ...settings.levels, [song.id]: level.id };
+          saveSettings();
+          onChange();
+        },
+      }),
+    ),
+  );
+}
+
 function bestLine(song) {
-  const best = bestResults[song.id];
+  const best = bestResults[bestKey(song)];
   if (!best) return 'Ещё не сыграна';
   return `Лучший результат: ${best.accuracy} % · ${best.errors} ${plural(best.errors, ['ошибка', 'ошибки', 'ошибок'])}`;
 }
@@ -682,6 +729,7 @@ function songCard(song, slot = null) {
     el('h3', { class: 'card__title', text: song.title }),
     el('p', { class: 'card__sub', text: subtitle }),
     song.note ? el('p', { class: 'card__note', text: song.note }) : null,
+    levelToggle(song, renderLibrary),
     el('p', { class: 'card__best', text: bestLine(song) }),
     el('div', { class: 'card__actions' }, actions),
   ]);
@@ -708,6 +756,10 @@ function deleteSong(id) {
   userSongs = userSongs.filter((song) => song.id !== id);
   delete songIcons[id];
   saveJson('icons', songIcons);
+  if (settings.levels[id]) {
+    delete settings.levels[id];
+    saveSettings();
+  }
   saveUserSongs(userSongs);
   renderLibrary();
 }
@@ -792,7 +844,7 @@ function exportPack() {
   showToast('Файл «labubu-keys-songs.json» сохранён в «Загрузки» ♡', 4000);
 }
 
-async function importPack(file) {
+async function importPack(file, dropSlotId = null) {
   let added;
   try {
     const pack = JSON.parse(await file.text());
@@ -808,7 +860,9 @@ async function importPack(file) {
       }));
       if (notes.some((note) => !Number.isFinite(note.midi) || !Number.isFinite(note.start) || !(note.duration > 0))) throw new Error('bad notes');
       const id = `file-${String(pack.id || pack.title)}`;
-      added = [{ id, title: pack.title, tempo: Number(pack.tempo) || 100, slotId: null, builtin: false, notes }];
+      // Песня может сама сказать, в какой слот ей лечь (поле "slot"), или её бросили на карточку слота.
+      const slotId = [dropSlotId, pack.slot].find((value) => SLOTS.some((slot) => slot.id === value)) || null;
+      added = [{ id, title: pack.title, tempo: Number(pack.tempo) || 100, slotId, builtin: false, notes }];
       if (typeof pack.icon === 'string' && !songIcons[id]) songIcons[id] = { emoji: pack.icon };
     } else {
       throw new Error('not a pack');
@@ -878,7 +932,7 @@ function showToast(message, ms = 7000) {
 async function handleFile(file, slotId = null) {
   if (!file) return;
   if (/\.json$/i.test(file.name)) {
-    await importPack(file);
+    await importPack(file, slotId);
     return;
   }
   if (!/\.midi?$/i.test(file.name)) {
@@ -1015,6 +1069,7 @@ function openSong(song) {
   transpose = 0;
   $('transposeValue').textContent = '0';
   $('stageTitle').textContent = song.title;
+  renderStageLevel();
   $('library').hidden = true;
   $('stage').hidden = false;
   resizeRoll();
@@ -1031,14 +1086,29 @@ function closeSong() {
   renderLibrary();
 }
 
+/** Переключатель сложности над падающими нотами. */
+function renderStageLevel() {
+  const toggle = currentSong ? levelToggle(currentSong, () => {
+    renderStageLevel();
+    restartPlayer();
+  }) : null;
+  $('stageLevel').replaceChildren(...(toggle ? [toggle] : []));
+  $('stageLevel').hidden = !toggle;
+  // В лёгкой версии только мелодия правой руки — выбор рук там не нужен.
+  const easy = Boolean(currentSong) && levelOf(currentSong) === 'easy';
+  $('handSelect').disabled = easy;
+  $('handSelect').title = easy ? 'В лёгкой версии играется только мелодия' : '';
+}
+
 /** Начинает песню заново с текущими настройками. */
 function restartPlayer(force = false) {
   if (!currentSong || (!player && !force)) return;
   const { lo, hi } = keyboardRange();
-  player = new Player(currentSong, {
+  const level = levelOf(currentSong);
+  player = new Player({ ...currentSong, notes: notesForLevel(currentSong, level) }, {
     mode: settings.mode,
     tempoPercent: settings.tempoPercent,
-    hand: settings.hand,
+    hand: level === 'easy' ? 'both' : settings.hand,
     transpose,
     anyOctave: settings.anyOctave,
     lo,
@@ -1308,10 +1378,10 @@ function resultCrown(result) {
 function onSongFinished() {
   if (!player || player.options.mode === 'listen' || player.steps.length === 0) return;
   const result = player.result();
-  const previous = bestResults[currentSong.id];
+  const previous = bestResults[bestKey(currentSong)];
   const isRecord = isBetterResult(result, previous);
   if (isRecord) {
-    bestResults[currentSong.id] = { accuracy: result.accuracy, errors: result.errors, date: new Date().toISOString() };
+    bestResults[bestKey(currentSong)] = { accuracy: result.accuracy, errors: result.errors, date: new Date().toISOString() };
     saveBestResults(bestResults);
   }
 

@@ -108,6 +108,59 @@ export function foldIntoRange(midi, lo, hi) {
   return note < lo ? midi : note; // диапазон меньше октавы — оставляем как есть
 }
 
+/** Уровни сложности песни. */
+export const LEVELS = [
+  { id: 'easy', label: '🌸 Лёгкая', title: 'Только мелодия: по одной ноте, без быстрых пробежек' },
+  { id: 'full', label: '🔥 Полная', title: 'Песня целиком: аккорды и обе руки' },
+];
+
+/**
+ * Делает из песни лёгкую версию для новичков: только мелодия правой руки,
+ * по одной (верхней) ноте за раз, слишком частые ноты пропускаются.
+ * Время нот не меняется, поэтому лёгкая версия звучит в том же ритме.
+ *   options.minGap — наименьшее расстояние между нотами в долях.
+ */
+export function simplifyNotes(notes, { minGap = 0.5 } = {}) {
+  const right = notes.filter((note) => note.hand !== 'left');
+  const source = (right.length > 0 ? right : notes).slice().sort((a, b) => a.start - b.start || b.midi - a.midi);
+  const melody = [];
+  for (const note of source) {
+    const last = melody[melody.length - 1];
+    if (!last) {
+      melody.push(note);
+      continue;
+    }
+    const gap = note.start - last.start;
+    if (gap <= CHORD_EPSILON) continue; // аккорд: верхняя нота уже взята
+    if (gap >= minGap - CHORD_EPSILON) {
+      melody.push(note);
+      continue;
+    }
+    // Нота слишком близко. Оставляем ту из двух, что стоит на сильной доле.
+    const onBeat = (value) => Math.abs(value - Math.round(value)) <= CHORD_EPSILON;
+    const beforeLast = melody[melody.length - 2];
+    if (onBeat(note.start) && !onBeat(last.start) && (!beforeLast || note.start - beforeLast.start >= minGap - CHORD_EPSILON)) {
+      melody[melody.length - 1] = note;
+    }
+  }
+  return melody.map((note, index) => {
+    // Нота звучит не дольше, чем до следующей ноты мелодии.
+    const next = melody[index + 1];
+    const duration = next ? Math.min(note.duration, next.start - note.start) : note.duration;
+    return { midi: note.midi, start: note.start, duration, hand: 'right' };
+  });
+}
+
+/** Ноты песни для выбранного уровня сложности. */
+export function notesForLevel(song, level) {
+  return level === 'easy' ? simplifyNotes(song.notes) : song.notes;
+}
+
+/** Есть ли смысл предлагать лёгкую версию (она отличается от полной). */
+export function hasEasyLevel(song) {
+  return simplifyNotes(song.notes).length < song.notes.length;
+}
+
 /**
  * Превращает ноты песни в шаги: ноты с одинаковым началом = один шаг (аккорд).
  *   options.hand      — 'both' | 'right' | 'left'
